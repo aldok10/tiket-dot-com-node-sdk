@@ -1,0 +1,1 @@
+export const TIKET_MODULE_OPTIONS = Symbol('TIKET_MODULE_OPTIONS');
