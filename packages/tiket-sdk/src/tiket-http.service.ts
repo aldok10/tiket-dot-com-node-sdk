@@ -61,7 +61,7 @@ export class TiketApiError extends Error {
   ) {
     super(message);
     this.name = 'TiketApiError';
-    let b: TiketErrorBody | undefined = undefined;
+    let b: TiketErrorBody | undefined;
 
     if (body && typeof body === 'object') {
       b = body as TiketErrorBody;

@@ -49,7 +49,7 @@ export class FetchHttpAdapter extends TiketHttpAdapter {
     }
 
     const text = await res.text();
-    let data: unknown = undefined;
+    let data: unknown;
 
     if (text) {
       try {
