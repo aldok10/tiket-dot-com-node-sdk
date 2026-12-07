@@ -3,7 +3,6 @@ import type {
   TiketModuleAsyncOptions,
   TiketOptionsFactory,
 } from '@aldok10/nestjs-tiket-sdk/tiket.interfaces';
-import { type DynamicModule, Module, type Provider } from '@nestjs/common';
 import {
   TiketCostCenterService,
   TiketCustomFieldService,
@@ -18,7 +17,8 @@ import {
   TiketRoleService,
   TiketTravelPlanService,
   TiketTravelPolicyService,
-} from '../../tiket-sdk/src';
+} from '@aldok10/tiket-sdk';
+import { type DynamicModule, Module, type Provider } from '@nestjs/common';
 
 const HTTP_PROVIDER: Provider = {
   provide: TiketHttpService,
