@@ -1,0 +1,16 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "../..",
+    "ignoreDeprecations": "6.0",
+    "baseUrl": "..",
+    "noEmit": true,
+    "types": ["vitest/globals"],
+    "paths": {
+      "@aldok10/nestjs-tiket-sdk/*": ["./src/*"],
+      "@aldok10/tiket-sdk/*": ["../tiket-sdk/src/*"],
+      "@aldok10/tiket-sdk": ["../tiket-sdk/src/index.ts"]
+    }
+  },
+  "include": ["./**/*.ts", "../src/**/*.ts", "../../tiket-sdk/src/**/*.ts"]
+}
