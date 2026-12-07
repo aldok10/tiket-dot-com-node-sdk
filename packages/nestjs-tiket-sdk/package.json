@@ -1,6 +1,6 @@
 {
   "name": "@aldok10/nestjs-tiket-sdk",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "NestJS module for Tiket.com Corporate API SDK — typed dependency injection, forRoot/forRootAsync, and Go-style result/error handling for Tiket.com corporate travel APIs.",
   "license": "MIT",
   "main": "dist/index.js",
@@ -16,7 +16,7 @@
     "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
-    "@aldok10/tiket-sdk": "0.1.0"
+    "@aldok10/tiket-sdk": "0.1.1"
   },
   "peerDependencies": {
     "@nestjs/common": "^9.0.0 || ^10.0.0 || ^11.0.0"
