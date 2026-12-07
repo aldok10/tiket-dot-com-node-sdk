@@ -1,0 +1,14 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "..",
+    "baseUrl": "..",
+    "ignoreDeprecations": "6.0",
+    "noEmit": true,
+    "types": ["vitest/globals"],
+    "paths": {
+      "@aldok10/tiket-sdk/*": ["./src/*"]
+    }
+  },
+  "include": ["./**/*.ts", "../src/**/*.ts"]
+}
