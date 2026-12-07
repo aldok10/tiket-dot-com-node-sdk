@@ -1,0 +1,21 @@
+{
+  "name": "tiket-sdk-workspace",
+  "private": true,
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "npm run build -w @aldok10/tiket-sdk && npm run build -w @aldok10/nestjs-tiket-sdk",
+    "typecheck": "npm run typecheck -w @aldok10/tiket-sdk && npm run typecheck -w @aldok10/nestjs-tiket-sdk",
+    "clean": "npm run clean -w @aldok10/tiket-sdk && npm run clean -w @aldok10/nestjs-tiket-sdk",
+    "format": "biome format --write .",
+    "format:check": "biome format .",
+    "lint": "biome lint .",
+    "lint:fix": "biome lint --write .",
+    "check": "biome check .",
+    "check:fix": "biome check --write ."
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.10"
+  }
+}
