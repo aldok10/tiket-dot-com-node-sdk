@@ -1,9 +1,96 @@
-import type {
-  AccommodationPolicyRequest,
-  AssignmentResultItem,
-  FlightPolicyRequest,
-  SimpleProductPolicyRequest,
-} from '@aldok10/tiket-sdk/resources/common.dto';
+export interface AccommodationPolicyCountryRequest {
+  /** Country group name */
+  name: string;
+  /** List of country codes */
+  countryIds?: string[];
+  /** Minimum price limit */
+  minPrice?: number;
+  /** Maximum price limit */
+  maxPrice?: number;
+  /** Allowed star ratings */
+  starRatings?: string[];
+}
+
+export interface AccommodationPolicyDefaultRequest {
+  /** Name (empty for default) */
+  name?: string;
+  /** Country codes (empty for default) */
+  countryIds?: string[];
+  /** Minimum price limit */
+  minPrice?: number;
+  /** Maximum price limit */
+  maxPrice?: number;
+  /** Allowed star ratings */
+  starRatings?: string[];
+}
+
+export interface AccommodationPolicyRequest {
+  /** Policy type. - `single_policy`: only `default` rule applies to all countries. - `multi_policy`: `countries` must contain country-specific rules, with `default` as fallback. */
+  policyType: 'single_policy' | 'multi_policy';
+  /** Minimum days in advance for booking */
+  advanceBookingDay?: number;
+  /** Whether add-ons are allowed */
+  addOns?: boolean;
+  /** Whether insurance is allowed */
+  insurance?: boolean;
+  /** Country-specific rules. **Required when `policyType` is `multi_policy`** (must contain at least one item). Can be empty array `[]` when `policyType` is `single_policy`. */
+  countries?: AccommodationPolicyCountryRequest[];
+  default: AccommodationPolicyDefaultRequest;
+}
+
+export interface AssignmentResultItem {
+  /** Key type used for lookup */
+  key?: string;
+  /** IDs that were successfully updated */
+  updatedIds?: string[];
+  /** IDs that were not found */
+  notFoundIds?: string[];
+  /** IDs that could not be moved (assign only) */
+  notMovedIds?: string[];
+}
+
+export interface FlightPolicyDefaultRequest {
+  /** Minimum price limit */
+  minPrice?: number;
+  /** Maximum price limit */
+  maxPrice?: number;
+  /** Allowed seat classes (empty = all) */
+  seatClass?: string[];
+  /** Allowed airline codes (empty = all) */
+  allowedAirlines?: string[];
+}
+
+export interface FlightPolicyRequest {
+  /** Policy type. - `single_policy`: only `default` rule applies to all routes. - `multi_policy`: `routes` must contain route-specific rules, with `default` as fallback. */
+  policyType: 'single_policy' | 'multi_policy';
+  /** Minimum days in advance for booking */
+  advanceBookingDay?: number;
+  /** Whether add-ons are allowed */
+  addOns?: boolean;
+  /** Route-specific rules. **Required when `policyType` is `multi_policy`** (must contain at least one item). Can be empty array `[]` when `policyType` is `single_policy`. */
+  routes?: FlightPolicyRouteRequest[];
+  default: FlightPolicyDefaultRequest;
+}
+
+export interface FlightPolicyRouteRequest {
+  /** Route name */
+  routeName: string;
+  /** Flight duration limit in hours (max 1000 hours), mandatory when policyType is `multi_policy` */
+  duration: number;
+  /** Minimum price limit */
+  minPrice?: number;
+  /** Maximum price limit */
+  maxPrice?: number;
+  /** Allowed seat classes (empty = all) */
+  seatClass?: string[];
+  /** Allowed airline codes (empty = all) */
+  allowedAirlines?: string[];
+}
+
+export interface SimpleProductPolicyRequest {
+  /** Whether booking is enabled for this product */
+  enableBooking?: boolean;
+}
 
 export interface AssignTravelPolicyData {
   /** Employee assignment result */

@@ -1,30 +1,351 @@
-import type {
-  AccommodationProduct,
-  AccommodationProductDetailResponse,
-  AccommodationProductDetailUpdate,
-  AccommodationProductResponse,
-  FlightProduct,
-  FlightProductDetailResponse,
-  FlightProductDetailUpdate,
-  FlightProductResponse,
-  PaginationMetadata,
-  RequestorInfo,
-  TrainProduct,
-  TrainProductDetailResponse,
-  TrainProductDetailUpdate,
-  TrainProductResponse,
-  WhooshProduct,
-  WhooshProductDetailResponse,
-  WhooshProductDetailUpdate,
-  WhooshProductResponse,
-} from '@aldok10/tiket-sdk/resources/common.dto';
+import type { PaginationMeta } from '@aldok10/tiket-sdk/resources/common.dto';
 import type { CostCenterItem } from '@aldok10/tiket-sdk/resources/management/cost-center.dto';
 import type {
+  AirlineInfo,
   CarRentalProduct,
   CarRentalProductDetailResponse,
   CarRentalProductDetailUpdate,
   CarRentalProductResponse,
 } from '@aldok10/tiket-sdk/resources/master-data/master-data.dto';
+
+export interface AccommodationException {
+  /** Maximum price per night */
+  maxPrice?: number;
+  /** Allowed star ratings. Valid values: 0, 1, 2, 3, 4, 5 */
+  starRatings?: string[];
+}
+
+export interface AccommodationExceptionDetail {
+  /** Currency code */
+  currency: string;
+  /** Maximum price per night */
+  maxPrice: number;
+  /** Allowed star ratings */
+  starRatings: string[];
+}
+
+export interface AccommodationProduct {
+  /** Public ID of the location */
+  publicId: string;
+  /** Check-in date (YYYY-MM-DD) */
+  startDate: string;
+  /** Check-out date (YYYY-MM-DD) */
+  endDate: string;
+  /** Accommodation booking exception data (submit rules/constraints for this stay) */
+  exceptionData?: AccommodationException;
+}
+
+export interface AccommodationProductDetailResponse {
+  /** Travel plan detail ID */
+  id: number;
+  /** Public ID of the location */
+  publicId: string;
+  /** Check-in date */
+  startDate: string;
+  /** Check-out date */
+  endDate: string;
+  /** Accommodation booking exception data (or null) */
+  exceptionData: AccommodationExceptionDetail | null;
+  /** Number of nights */
+  nights: number;
+  /** Location name */
+  location: string;
+  /** Location type */
+  locationType: string;
+}
+
+export type AccommodationProductDetailUpdate = {
+  /** Existing travel plan detail ID to update */
+  id: number;
+} & AccommodationProduct;
+
+export interface AccommodationProductResponse {
+  /** Travel plan detail ID */
+  id: number;
+  /** Public ID of the location */
+  publicId: string;
+  /** Check-in date */
+  startDate: string;
+  /** Check-out date */
+  endDate: string;
+  /** Number of nights */
+  nights: number;
+  /** Location name */
+  location: string;
+  /** Location type */
+  locationType: string;
+}
+
+export interface FlightException {
+  /** Minimum advance booking in days (0 = no minimum beyond same day rules) */
+  advanceBookingDay: number;
+  /** Allowed airlines */
+  airlines: AirlineInfo[];
+  /** Currency for max price */
+  currency: string;
+  /** Maximum price for the flight segment */
+  maxPrice: number;
+  /** Allowed seat classes. Valid values (case insensitive): ECONOMY, PREMIUM, PREMIUM_ECONOMY, BUSINESS, FIRST */
+  seatClass: string[];
+}
+
+export interface FlightExceptionDetail {
+  /** Minimum advance booking in days */
+  advanceBookingDay: number;
+  /** Allowed airlines */
+  airlines: AirlineInfo[];
+  /** Currency code */
+  currency: string;
+  /** Maximum price for flight */
+  maxPrice: number;
+  /** Allowed seat classes */
+  seatClass: string[];
+}
+
+export interface FlightProduct {
+  /** Departure location code */
+  departureCode: string;
+  /** Departure location type */
+  departureType: 'city' | 'airport';
+  /** Arrival location code */
+  arrivalCode: string;
+  /** Arrival location type */
+  arrivalType: 'city' | 'airport';
+  /** Trip type */
+  tripType: 'one_way' | 'round_trip';
+  /** Departure date (YYYY-MM-DD) */
+  departureDate: string;
+  /** Return date (YYYY-MM-DD), null for one-way trips */
+  returnDate?: string | null;
+  /** Flight booking exception data (submit rules/constraints for this segment) */
+  exceptionData?: FlightException;
+}
+
+export interface FlightProductDetailResponse {
+  /** Travel plan detail ID */
+  id: number;
+  /** Departure location code */
+  departureCode: string;
+  /** Departure location type */
+  departureType: string;
+  /** Arrival location code */
+  arrivalCode: string;
+  /** Arrival location type */
+  arrivalType: string;
+  /** Trip type */
+  tripType: string;
+  /** Departure date */
+  departureDate: string;
+  /** Return date (empty string for one-way) */
+  returnDate: string;
+  /** Flight booking exception data (or null) */
+  exceptionData: FlightExceptionDetail | null;
+  /** Departure location name */
+  departureName: string;
+  /** Arrival location name */
+  arrivalName: string;
+  /** Whether this is a round trip */
+  isRoundTrip: boolean;
+}
+
+export type FlightProductDetailUpdate = {
+  /** Existing travel plan detail ID to update */
+  id: number;
+} & FlightProduct;
+
+export interface FlightProductResponse {
+  /** Travel plan detail ID */
+  id: number;
+  /** Departure location code */
+  departureCode: string;
+  /** Departure location type */
+  departureType: string;
+  /** Arrival location code */
+  arrivalCode: string;
+  /** Arrival location type */
+  arrivalType: string;
+  /** Trip type */
+  tripType: string;
+  /** Departure date */
+  departureDate: string;
+  /** Return date (empty string for one-way) */
+  returnDate: string;
+  /** Departure location name */
+  departureName: string;
+  /** Arrival location name */
+  arrivalName: string;
+  /** Whether this is a round trip */
+  isRoundTrip: boolean;
+}
+
+/** Reusable pagination metadata (shape umum: page/size/maxPage/totalCount). */
+
+export interface RequestorInfo {
+  /** Requestor employee ID */
+  id: number;
+  /** Requestor name */
+  name: string;
+  /** Requestor partner ID */
+  partnerId: string;
+}
+
+export interface TrainProduct {
+  /** Origin station ID */
+  originId: string;
+  /** Destination station ID */
+  destinationId: string;
+  /** Trip type */
+  tripType: 'one_way' | 'round_trip';
+  /** Departure date (YYYY-MM-DD) */
+  departureDate: string;
+  /** Return date (YYYY-MM-DD) */
+  returnDate?: string;
+}
+
+export interface TrainProductDetailResponse {
+  /** Travel plan detail ID */
+  id: number;
+  /** Origin station ID */
+  originId: string;
+  /** Destination station ID */
+  destinationId: string;
+  /** Trip type */
+  tripType: string;
+  /** Departure date */
+  departureDate: string;
+  /** Return date (empty string for one-way) */
+  returnDate: string;
+  /** Train booking exception data (currently always null) */
+  exceptionData: null;
+  /** Departure station code */
+  departureCode: string;
+  /** Departure station name */
+  departureName: string;
+  /** Departure station type */
+  departureType: string;
+  /** Arrival station code */
+  arrivalCode: string;
+  /** Arrival station name */
+  arrivalName: string;
+  /** Arrival station type */
+  arrivalType: string;
+  /** Whether this is a round trip */
+  isRoundTrip: boolean;
+}
+
+export type TrainProductDetailUpdate = {
+  /** Existing travel plan detail ID to update */
+  id: number;
+} & TrainProduct;
+
+export interface TrainProductResponse {
+  /** Travel plan detail ID */
+  id: number;
+  /** Origin station ID */
+  originId: string;
+  /** Destination station ID */
+  destinationId: string;
+  /** Trip type */
+  tripType: string;
+  /** Departure date */
+  departureDate: string;
+  /** Return date */
+  returnDate: string;
+  /** Departure station code */
+  departureCode: string;
+  /** Departure station name */
+  departureName: string;
+  /** Departure station type */
+  departureType: string;
+  /** Arrival station code */
+  arrivalCode: string;
+  /** Arrival station name */
+  arrivalName: string;
+  /** Arrival station type */
+  arrivalType: string;
+  /** Whether this is a round trip */
+  isRoundTrip: boolean;
+}
+
+export interface WhooshProduct {
+  /** Origin station ID */
+  originId: string;
+  /** Destination station ID */
+  destinationId: string;
+  /** Trip type */
+  tripType: 'one_way' | 'round_trip';
+  /** Departure date (YYYY-MM-DD) */
+  departureDate: string;
+  /** Return date (YYYY-MM-DD) */
+  returnDate?: string;
+}
+
+export interface WhooshProductDetailResponse {
+  /** Travel plan detail ID */
+  id: number;
+  /** Origin station ID */
+  originId: string;
+  /** Destination station ID */
+  destinationId: string;
+  /** Trip type */
+  tripType: string;
+  /** Departure date */
+  departureDate: string;
+  /** Return date (empty string for one-way) */
+  returnDate: string;
+  /** Whoosh booking exception data (currently always null) */
+  exceptionData: null;
+  /** Departure station code */
+  departureCode: string;
+  /** Departure station name */
+  departureName: string;
+  /** Departure station type */
+  departureType: string;
+  /** Arrival station code */
+  arrivalCode: string;
+  /** Arrival station name */
+  arrivalName: string;
+  /** Arrival station type */
+  arrivalType: string;
+  /** Whether this is a round trip */
+  isRoundTrip: boolean;
+}
+
+export type WhooshProductDetailUpdate = {
+  /** Existing travel plan detail ID to update */
+  id: number;
+} & WhooshProduct;
+
+export interface WhooshProductResponse {
+  /** Travel plan detail ID */
+  id: number;
+  /** Origin station ID */
+  originId: string;
+  /** Destination station ID */
+  destinationId: string;
+  /** Trip type */
+  tripType: string;
+  /** Departure date */
+  departureDate: string;
+  /** Return date (empty string for one-way) */
+  returnDate: string;
+  /** Departure station code */
+  departureCode: string;
+  /** Departure station name */
+  departureName: string;
+  /** Departure station type */
+  departureType: string;
+  /** Arrival station code */
+  arrivalCode: string;
+  /** Arrival station name */
+  arrivalName: string;
+  /** Arrival station type */
+  arrivalType: string;
+  /** Whether this is a round trip */
+  isRoundTrip: boolean;
+}
+
+/** Endpoint -> response DTO mapping (for reference). */
 
 export interface AddTravelPlanDetailData {
   /** Travel plan ID */
@@ -101,7 +422,7 @@ export interface GetTravelPlanDetailsResponse {
 export interface GetTravelPlanListResponse {
   success: boolean;
   data: TravelPlanListItem[];
-  metadata: PaginationMetadata;
+  metadata: PaginationMeta;
 }
 
 export interface TravelPlanCustomFieldInput {

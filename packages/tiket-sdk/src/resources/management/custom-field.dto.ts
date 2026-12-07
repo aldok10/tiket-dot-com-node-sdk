@@ -27,8 +27,7 @@ export interface CustomFieldListItem {
   detail: CustomFieldDetail;
 }
 
-/** Reusable pagination metadata (alias to PaginationMeta). */
-export type CustomFieldListMetadata = PaginationMeta;
+
 /**
  * Get custom field list (response).
  * @see https://developers.tiket.com/#tag/Custom-Field/operation/getCustomFieldList
@@ -36,7 +35,7 @@ export type CustomFieldListMetadata = PaginationMeta;
 export interface GetCustomFieldListResponse {
   success: boolean;
   data: CustomFieldListItem[];
-  metadata: CustomFieldListMetadata;
+  metadata: PaginationMeta;
 }
 
 export interface GetOrderCustomFieldValue {

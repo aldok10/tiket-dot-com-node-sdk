@@ -1,4 +1,4 @@
-import type { Metadata, PaginationParams } from '@aldok10/tiket-sdk/resources/common.dto';
+import type { PaginationMeta, PaginationParams } from '@aldok10/tiket-sdk/resources/common.dto';
 import type { EmployeeDepartment } from '@aldok10/tiket-sdk/resources/management/department.dto';
 
 export interface CreateEmployee {
@@ -154,7 +154,7 @@ export interface EmployeeUnassignment {
 export interface Employees {
   success: boolean;
   data: Employee[];
-  metadata: Metadata;
+  metadata: PaginationMeta;
 }
 
 export interface ResendRegistrationLinkRequest {
