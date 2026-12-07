@@ -1,33 +1,37 @@
 # Tiket.com Corporate API SDK
 
-SDK for the [Tiket.com Corporate API](https://developers.tiket.com/) in 2 packages:
+TypeScript SDK for the [Tiket.com Corporate API](https://developers.tiket.com/).
 
-- `@aldok10/tiket-sdk` — core/framework-agnostic (Node.js, Express, Fastify, scripts, etc.).
-- `@aldok10/nestjs-tiket-sdk` — NestJS wrapper (`TiketModule.forRoot/forRootAsync`, DI, class-interface token).
+This repo provides two npm packages:
 
-## Structure
+| Package                     | Use when                                                            | npm                                                            |
+| --------------------------- | ------------------------------------------------------------------- | -------------------------------------------------------------- |
+| `@aldok10/tiket-sdk`        | Node.js / TypeScript app (Express, Fastify, scripts, workers, etc.) | [npm](https://www.npmjs.com/package/@aldok10/tiket-sdk)        |
+| `@aldok10/nestjs-tiket-sdk` | NestJS app (DI module + injectable services)                        | [npm](https://www.npmjs.com/package/@aldok10/nestjs-tiket-sdk) |
 
-```text
-packages/
-  tiket-sdk/         # @aldok10/tiket-sdk (no NestJS dependency)
-  nestjs-tiket-sdk/  # @aldok10/nestjs-tiket-sdk (NestJS module)
-```
+## Features
 
-Resource grouping follows the developers.tiket.com menu:
+- Typed API resources for Tiket.com Corporate endpoints
+- Go-style result handling: `[result, error]` (no throw for normal API errors)
+- Default `fetch` transport, optional Axios adapter
+- Request/response interceptors
+- Automatic token refresh retry on `401` (when `clientSecret` is configured)
 
-- `master-data/`: Roles, Master Data (airlines/car/countries/flight/hotel/train)
-- `management/`: Employees, Departments, Groups, Orders, Travel Plan, Travel Policy, Cost Center, Custom Field
+## Installation
 
-## Install / Build (workspace)
+### Node.js / TypeScript
 
 ```bash
-npm install
-npm run build
+npm install @aldok10/tiket-sdk
 ```
 
-## Use in Express / Fastify / Node (without NestJS)
+### NestJS
 
-Return format Go-style: `[result, error]`.
+```bash
+npm install @aldok10/nestjs-tiket-sdk @aldok10/tiket-sdk
+```
+
+## Quick Start (Node.js)
 
 ```ts
 import { TiketSdk } from '@aldok10/tiket-sdk';
@@ -36,23 +40,24 @@ const tiket = new TiketSdk({
   apiHost: 'https://corporate-sandbox.tiket.com',
   clientId: process.env.TIKET_CLIENT_ID!,
   clientSecret: process.env.TIKET_CLIENT_SECRET!,
-  corporateId: process.env.TIKET_CORPORATE_ID,
+  corporateId: process.env.TIKET_CORPORATE_ID, // optional, depends on endpoint
 });
 
 const [res, err] = await tiket.employees.list({ page: 1, size: 20 });
+
 if (err) {
-  // err.status, err.message, err.code, err.detail, err.body
-  // err.isBadRequest (400), err.isUnauthorized (401), err.isForbidden (403), err.isNotFound (404)
+  console.error(err.status, err.message, err.code);
   return;
 }
+
 console.log(res.data);
 ```
 
-## Use in NestJS
+## Quick Start (NestJS)
 
 ```ts
-import { Module, Injectable } from '@nestjs/common';
-import { TiketModule, TiketEmployeeService } from '@aldok10/nestjs-tiket-sdk';
+import { Injectable, Module } from '@nestjs/common';
+import { TiketEmployeeService, TiketModule } from '@aldok10/nestjs-tiket-sdk';
 
 @Module({
   imports: [
@@ -72,42 +77,124 @@ export class HrService {
 
   async sync() {
     const [res, err] = await this.employees.list({ page: 1, size: 20 });
-    if (err) throw err; // or handle
+    if (err) throw err; // or handle manually
     return res.data;
   }
 }
 ```
 
-Mock test (class-interface token):
+## Result & Error Handling
+
+All SDK methods return `Promise<TiketResult<T>>`:
 
 ```ts
-{ provide: TiketHttpService, useValue: { get: jest.fn().mockResolvedValue([data, null]), post: jest.fn(), put: jest.fn(), patch: jest.fn(), delete: jest.fn(), getAccessToken: jest.fn(), setAccessToken: jest.fn() } }
+type TiketResult<T> = [T, null] | [null, TiketApiError];
 ```
 
-## HTTP client custom / Axios
+Example:
 
-Default transport: `fetch` (`FetchHttpAdapter`). You can replace the adapter:
+```ts
+const [res, err] = await tiket.employees.list({ page: 1, size: 20 });
+
+if (err) {
+  // Common fields
+  console.error(err.status);   // HTTP status
+  console.error(err.message);  // error message
+  console.error(err.code);     // API error code (if available)
+  console.error(err.detail);   // detail (if available)
+  console.error(err.body);     // raw response body
+
+  // Helpers
+  if (err.isUnauthorized) {
+    // 401
+  }
+  if (err.isNotFound) {
+    // 404
+  }
+  return;
+}
+
+console.log(res.data);
+```
+
+Notes:
+
+- API errors are returned as `err` (not thrown) by default.
+- If `clientSecret` is configured and a request gets `401`, the SDK clears token and retries once.
+
+## Available Resources
+
+The SDK is grouped to match Tiket.com Corporate API areas:
+
+- **Master Data**: roles, airlines, car, countries, flight, hotel, train
+- **Management**: employees, departments, groups, orders, travel plan, travel policy, cost center, custom field
+
+Examples:
+
+```ts
+const [roles] = await tiket.roles.listCorporate();
+const [employees] = await tiket.employees.list({ page: 1, size: 20 });
+const [departments] = await tiket.departments.list({ page: 1, size: 20 });
+const [decision] = await tiket.orders.decide('ORDER_ID', { status: 'APPROVED' });
+```
+
+## Axios Adapter (Optional)
+
+Default transport uses `fetch`. You can use Axios instead:
 
 ```ts
 import axios from 'axios';
 import { AxiosHttpAdapter, TiketSdk } from '@aldok10/tiket-sdk';
 
-const sdk = new TiketSdk({
+const tiket = new TiketSdk({
   apiHost: 'https://corporate-sandbox.tiket.com',
-  clientId: '...',
-  clientSecret: '...',
+  clientId: process.env.TIKET_CLIENT_ID!,
+  clientSecret: process.env.TIKET_CLIENT_SECRET!,
   adapter: new AxiosHttpAdapter(axios.create({ timeout: 10000 })),
 });
 ```
 
-Built-in interceptors (axios-style): `sdk.http.interceptors.request.use(...)` / `sdk.http.interceptors.response.use(...)`.
+## Interceptors
 
-## Error handling
+```ts
+tiket.http.interceptors.request.use((config) => {
+  // modify request config
+  return config;
+});
 
-- All methods return `Promise<TiketResult<T>>` = `[result, null] | [null, TiketApiError]`.
-- `TiketApiError`: `status`, `message`, `code`, `detail`, `body`, helper `isBadRequest/isUnauthorized/isForbidden/isNotFound/isClientError/isServerError`.
-- 401 with `clientSecret` (auto token generation): the SDK clears the token and retries once.
+tiket.http.interceptors.response.use((response) => {
+  // inspect/transform response
+  return response;
+});
+```
 
-## DTO
+## NestJS Mocking (Tests)
 
-Request/response DTOs are separated per module/endpoint (`resources/<group>/<module>.dto.ts`) and exported from the package. Reusable pagination metadata: `PaginationMeta` (aliases: `Metadata`, `PaginationMetadata`).
+Use class tokens for easy mocking:
+
+```ts
+{
+  provide: TiketEmployeeService,
+  useValue: {
+    list: jest.fn().mockResolvedValue([{ data: [] }, null]),
+  },
+}
+```
+
+## Local Development (This Repo)
+
+```bash
+npm install
+npm run build
+npm run typecheck
+npm run check
+```
+
+Workspace packages:
+
+- `packages/tiket-sdk`
+- `packages/nestjs-tiket-sdk`
+
+## License
+
+MIT
