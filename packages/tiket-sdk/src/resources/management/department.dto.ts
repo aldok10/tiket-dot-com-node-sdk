@@ -150,7 +150,6 @@ export interface DepartmentHead {
   email: string;
 }
 
-
 /**
  * Get departments list (response).
  * @see https://developers.tiket.com/#tag/Departments/operation/getDepartments

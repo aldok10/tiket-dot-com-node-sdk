@@ -27,7 +27,6 @@ export interface CustomFieldListItem {
   detail: CustomFieldDetail;
 }
 
-
 /**
  * Get custom field list (response).
  * @see https://developers.tiket.com/#tag/Custom-Field/operation/getCustomFieldList

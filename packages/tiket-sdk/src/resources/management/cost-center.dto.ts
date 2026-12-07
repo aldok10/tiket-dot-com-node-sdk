@@ -12,7 +12,6 @@ export interface CostCenterItem {
   description: string;
 }
 
-
 /**
  * Create cost center (response).
  * @see https://developers.tiket.com/#tag/Cost-Center/operation/createCostCenter

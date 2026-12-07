@@ -316,7 +316,6 @@ export interface TrainStationsData {
   whoosh: TrainStation[];
 }
 
-
 /**
  * Get train stations (response).
  * @see https://developers.tiket.com/#tag/Products/operation/getTrainStations

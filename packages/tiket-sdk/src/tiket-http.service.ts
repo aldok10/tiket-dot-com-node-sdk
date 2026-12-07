@@ -13,7 +13,6 @@ import {
   type TiketTransportResponse,
 } from '@aldok10/tiket-sdk/tiket.interfaces';
 
-
 type TiketErrorBody = {
   code?: unknown;
   error?: { code?: unknown; detail?: unknown };
@@ -95,7 +94,10 @@ export class TiketApiError extends Error {
   }
 
   get isClientError(): boolean {
-    return this.status >= TiketApiError.HTTP_BAD_REQUEST && this.status < TiketApiError.HTTP_INTERNAL_SERVER_ERROR;
+    return (
+      this.status >= TiketApiError.HTTP_BAD_REQUEST &&
+      this.status < TiketApiError.HTTP_INTERNAL_SERVER_ERROR
+    );
   }
 
   get isServerError(): boolean {
@@ -214,7 +216,11 @@ export class TiketHttpClient extends TiketHttpService {
     if (!token) {
       return [
         null,
-        new TiketApiError('Tiket SDK: auth/generate did not return authorizationToken', TiketApiError.HTTP_OK, res),
+        new TiketApiError(
+          'Tiket SDK: auth/generate did not return authorizationToken',
+          TiketApiError.HTTP_OK,
+          res,
+        ),
       ];
     }
 
