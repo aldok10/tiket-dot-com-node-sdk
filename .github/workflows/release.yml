@@ -1,0 +1,288 @@
+name: Release & Publish
+
+on:
+  push:
+    branches:
+      - v0.x
+  workflow_dispatch:
+    inputs:
+      package:
+        description: 'Package yang di-release'
+        required: true
+        type: choice
+        options:
+          - tiket-sdk
+          - nestjs-tiket-sdk
+      bump:
+        description: 'Bump version'
+        required: true
+        type: choice
+        options:
+          - auto
+          - patch
+          - minor
+          - major
+        default: auto
+
+permissions:
+  contents: write
+  id-token: write
+
+concurrency:
+  group: release-v0.x
+  cancel-in-progress: false
+
+jobs:
+  release:
+    # Hindari loop saat workflow sendiri mem-push commit release.
+    if: github.event_name == 'workflow_dispatch' || !startsWith(github.event.head_commit.message, 'chore(release):')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          registry-url: https://registry.npmjs.org
+
+      - name: Configure Git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Detect changed packages and compute bumps
+        id: plan
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_PACKAGE: ${{ inputs.package || '' }}
+          INPUT_BUMP: ${{ inputs.bump || 'auto' }}
+        run: |
+          set -euo pipefail
+          node - <<'NODE'
+          const fs = require('fs');
+          const { execSync } = require('child_process');
+
+          const eventName = process.env.EVENT_NAME;
+          const inputPackage = process.env.INPUT_PACKAGE;
+          const inputBump = process.env.INPUT_BUMP || 'auto';
+
+          const packages = [
+            {
+              name: 'tiket-sdk',
+              dir: 'packages/tiket-sdk',
+              pkgJson: 'packages/tiket-sdk/package.json',
+              workspace: '@aldok10/tiket-sdk',
+              tagPrefix: 'tiket-sdk/v',
+            },
+            {
+              name: 'nestjs-tiket-sdk',
+              dir: 'packages/nestjs-tiket-sdk',
+              pkgJson: 'packages/nestjs-tiket-sdk/package.json',
+              workspace: '@aldok10/nestjs-tiket-sdk',
+              tagPrefix: 'nestjs-tiket-sdk/v',
+            },
+          ];
+
+          const sh = (cmd) => {
+            try { return execSync(cmd, { encoding: 'utf8' }).trim(); }
+            catch { return ''; }
+          };
+
+          const bumpTypeFromLog = (log) => {
+            const breaking = /(^|\n)([a-z]+)(\(.+\))?!:|BREAKING CHANGE/m.test(log);
+            const feat = /(^|\n)feat(\(.+\))?:/m.test(log);
+            return breaking ? 'major' : feat ? 'minor' : 'patch';
+          };
+
+          const nextVersion = (current, bump) => {
+            const [major, minor, patch] = current.split('.').map(Number);
+            const map = {
+              patch: `${major}.${minor}.${patch + 1}`,
+              minor: `${major}.${minor + 1}.0`,
+              major: `${major + 1}.0.0`,
+            };
+            return map[bump];
+          };
+
+          const planned = new Map();
+
+          const planPackage = (p, forcedBump) => {
+            const pkg = JSON.parse(fs.readFileSync(p.pkgJson, 'utf8'));
+            const current = pkg.version;
+
+            // Cari tag terakhir untuk package ini (fallback ke tag legacy v*).
+            let lastTag = sh(`git tag --list '${p.tagPrefix}*' --sort=-version:refname | head -n 1`);
+            if (!lastTag) {
+              lastTag = sh(`git tag --list 'v[0-9]*' --sort=-version:refname | head -n 1`);
+            }
+            const range = lastTag ? `${lastTag}..HEAD` : '';
+
+            let changed = false;
+            if (eventName === 'workflow_dispatch') {
+              changed = inputPackage === p.name;
+            } else {
+              // Auto: release hanya jika ada file berubah di package ini sejak tag terakhir.
+              if (range) {
+                const diff = sh(`git diff --name-only ${range} -- ${p.dir}`);
+                changed = diff.length > 0;
+              } else {
+                // Belum ada tag package: cek apakah ada commit yang menyentuh package ini.
+                const diff = sh(`git log --name-only --pretty=format: -- ${p.dir}`);
+                changed = diff.length > 0;
+              }
+            }
+
+            let bump = forcedBump || (['patch', 'minor', 'major'].includes(inputBump) ? inputBump : '');
+            if (changed && !bump) {
+              const logCmd = range
+                ? `git log ${range} --pretty=format:%s%n%b -- ${p.dir}`
+                : `git log --pretty=format:%s%n%b -- ${p.dir}`;
+              const log = sh(logCmd);
+              bump = bumpTypeFromLog(log);
+            }
+
+            return { ...p, current, changed, bump, lastTag: lastTag || null };
+          };
+
+          const sdk = planPackage(packages.find((p) => p.name === 'tiket-sdk'));
+          const nest = planPackage(packages.find((p) => p.name === 'nestjs-tiket-sdk'));
+
+          if (sdk.changed) {
+            const next = nextVersion(sdk.current, sdk.bump);
+            if (!next) throw new Error(`Invalid bump for ${sdk.name}: ${sdk.bump}`);
+            planned.set(sdk.name, { ...sdk, next, reason: 'changes' });
+          } else {
+            console.log(`[skip] ${sdk.name}: no changes`);
+          }
+
+          // Jika SDK di-release, nestjs harus ikut update dependency SDK (tanpa mempengaruhi versi SDK).
+          const sdkNext = planned.get('tiket-sdk')?.next || null;
+          let nestNeedsDepSync = false;
+          if (sdkNext) {
+            const nestPkg = JSON.parse(fs.readFileSync(nest.pkgJson, 'utf8'));
+            const dep = nestPkg.dependencies?.['@aldok10/tiket-sdk'];
+            nestNeedsDepSync = dep !== sdkNext;
+          }
+
+          if (nest.changed || nestNeedsDepSync) {
+            let bump = nest.bump;
+            if (!bump) {
+              // Perubahan hanya karena sync dependency SDK => patch.
+              bump = 'patch';
+            }
+            const next = nextVersion(nest.current, bump);
+            if (!next) throw new Error(`Invalid bump for ${nest.name}: ${bump}`);
+            planned.set(nest.name, {
+              ...nest,
+              next,
+              bump,
+              reason: nest.changed ? 'changes' : 'sdk-dependency-sync',
+              sdkDep: sdkNext,
+            });
+          } else {
+            console.log(`[skip] ${nest.name}: no changes`);
+          }
+
+          // Validasi tag.
+          for (const item of planned.values()) {
+            if (item.lastTag === `${item.tagPrefix}${item.next}` || sh(`git tag --list '${item.tagPrefix}${item.next}'`)) {
+              throw new Error(`Tag ${item.tagPrefix}${item.next} already exists for ${item.name}`);
+            }
+            console.log(`[release] ${item.name}: ${item.current} -> ${item.next} (${item.bump}, ${item.reason})`);
+          }
+
+          const selected = Array.from(planned.values());
+
+          const matrix = { include: selected };
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, `matrix=${JSON.stringify(matrix)}\n`);
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, `has_changes=${selected.length > 0 ? 'true' : 'false'}\n`);
+          console.log(`has_changes=${selected.length > 0}`);
+          NODE
+
+      - name: No package changes
+        if: steps.plan.outputs.has_changes != 'true'
+        run: echo "No package changes detected. Skip version bump/publish."
+
+      - name: Apply version bumps
+        if: steps.plan.outputs.has_changes == 'true'
+        env:
+          MATRIX: ${{ steps.plan.outputs.matrix }}
+        run: |
+          set -euo pipefail
+          node - <<'NODE'
+          const fs = require('fs');
+          const matrix = JSON.parse(process.env.MATRIX);
+          const byName = Object.fromEntries(matrix.include.map((i) => [i.name, i]));
+          const sdkNext = byName['tiket-sdk']?.next || null;
+
+          for (const item of matrix.include) {
+            const pkg = JSON.parse(fs.readFileSync(item.pkgJson, 'utf8'));
+            pkg.version = item.next;
+
+            // Jika SDK di-release, update dependency SDK di nestjs (tanpa bump versi SDK).
+            if (item.name === 'nestjs-tiket-sdk' && sdkNext && pkg.dependencies?.['@aldok10/tiket-sdk']) {
+              pkg.dependencies['@aldok10/tiket-sdk'] = sdkNext;
+              console.log(`Updated ${item.pkgJson} dependency @aldok10/tiket-sdk -> ${sdkNext}`);
+            }
+
+            fs.writeFileSync(item.pkgJson, JSON.stringify(pkg, null, 2) + '\n');
+            console.log(`Updated ${item.pkgJson} version -> ${item.next}`);
+          }
+          NODE
+
+      - name: Run checks
+        if: steps.plan.outputs.has_changes == 'true'
+        run: |
+          npm run typecheck
+          npm run build
+          npm run test -w @aldok10/tiket-sdk
+          npm run test -w @aldok10/nestjs-tiket-sdk
+
+      - name: Commit releases and create tags
+        if: steps.plan.outputs.has_changes == 'true'
+        env:
+          MATRIX: ${{ steps.plan.outputs.matrix }}
+        run: |
+          set -euo pipefail
+          node - <<'NODE'
+          const { execSync } = require('child_process');
+          const matrix = JSON.parse(process.env.MATRIX);
+          for (const item of matrix.include) {
+            execSync(`git add ${item.pkgJson}`, { stdio: 'inherit' });
+          }
+          const names = matrix.include.map((i) => `${i.name}@${i.next}`).join(', ');
+          const status = execSync('git diff --cached --name-only', { encoding: 'utf8' }).trim();
+          if (!status) {
+            console.log('No version changes to commit.');
+            process.exit(0);
+          }
+          execSync(`git commit -m "chore(release): ${names}"`, { stdio: 'inherit' });
+          for (const item of matrix.include) {
+            execSync(`git tag "${item.tagPrefix}${item.next}"`, { stdio: 'inherit' });
+          }
+          NODE
+
+      - name: Publish @aldok10/tiket-sdk
+        if: steps.plan.outputs.has_changes == 'true' && contains(steps.plan.outputs.matrix, '"name":"tiket-sdk"')
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm publish -w @aldok10/tiket-sdk --access public --provenance
+
+      - name: Publish @aldok10/nestjs-tiket-sdk
+        if: steps.plan.outputs.has_changes == 'true' && contains(steps.plan.outputs.matrix, '"name":"nestjs-tiket-sdk"')
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm publish -w @aldok10/nestjs-tiket-sdk --access public --provenance
+
+      - name: Push commit and tags
+        if: steps.plan.outputs.has_changes == 'true'
+        run: git push origin HEAD --follow-tags
