@@ -12,8 +12,6 @@ export interface CostCenterItem {
   description: string;
 }
 
-/** Reusable pagination metadata (alias to PaginationMeta). */
-export type CostCenterMetadata = PaginationMeta;
 /**
  * Create cost center (response).
  * @see https://developers.tiket.com/#tag/Cost-Center/operation/createCostCenter
@@ -61,7 +59,7 @@ export interface GetCostCenterDetailResponse {
 export interface GetCostCenterListResponse {
   success: boolean;
   data: CostCenterItem[];
-  metadata: CostCenterMetadata;
+  metadata: PaginationMeta;
 }
 
 /**

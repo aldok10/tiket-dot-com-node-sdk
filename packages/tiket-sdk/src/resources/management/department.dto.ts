@@ -150,8 +150,6 @@ export interface DepartmentHead {
   email: string;
 }
 
-/** Reusable pagination metadata (alias to PaginationMeta). */
-export type DepartmentMetadata = PaginationMeta;
 /**
  * Get departments list (response).
  * @see https://developers.tiket.com/#tag/Departments/operation/getDepartments
@@ -159,7 +157,7 @@ export type DepartmentMetadata = PaginationMeta;
 export interface DepartmentsResponse {
   success: boolean;
   data: Department[];
-  metadata: DepartmentMetadata;
+  metadata: PaginationMeta;
 }
 
 export interface EmployeeAssignmentToDepartment {

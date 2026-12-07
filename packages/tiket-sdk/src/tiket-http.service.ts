@@ -13,18 +13,43 @@ import {
   type TiketTransportResponse,
 } from '@aldok10/tiket-sdk/tiket.interfaces';
 
+type TiketErrorBody = {
+  code?: unknown;
+  error?: { code?: unknown; detail?: unknown };
+  message?: unknown;
+};
+
+function resolveErrorMessage(body: unknown, fallback: string): string {
+  if (typeof body === 'object' && body && 'message' in (body as Record<string, unknown>)) {
+    return String((body as TiketErrorBody).message);
+  }
+
+  return fallback;
+}
+
 export class DefaultTiketRequestIdentity extends TiketRequestIdentity {
+  private static readonly MS_PER_SECOND = 1000;
+
   requestId(): string {
     return randomUUID();
   }
   timestamp(): string {
-    return String(Math.floor(Date.now() / 1000));
+    return String(Math.floor(Date.now() / DefaultTiketRequestIdentity.MS_PER_SECOND));
   }
 }
 
 export type TiketResult<T> = [T, null] | [null, TiketApiError];
 
 export class TiketApiError extends Error {
+  static readonly NO_HTTP_STATUS = 0;
+  static readonly HTTP_OK = 200;
+  static readonly HTTP_MULTIPLE_CHOICES = 300;
+  static readonly HTTP_BAD_REQUEST = 400;
+  static readonly HTTP_UNAUTHORIZED = 401;
+  static readonly HTTP_FORBIDDEN = 403;
+  static readonly HTTP_NOT_FOUND = 404;
+  static readonly HTTP_INTERNAL_SERVER_ERROR = 500;
+
   readonly code?: string;
   readonly detail?: string;
 
@@ -35,36 +60,48 @@ export class TiketApiError extends Error {
   ) {
     super(message);
     this.name = 'TiketApiError';
+    let b: TiketErrorBody | undefined;
+
     if (body && typeof body === 'object') {
-      const b = body as {
-        code?: unknown;
-        error?: { code?: unknown; detail?: unknown };
-        message?: unknown;
-      };
-      const code = b.error?.code ?? b.code;
-      const detail = b.error?.detail;
-      if (code !== undefined) this.code = String(code);
-      if (detail !== undefined) this.detail = String(detail);
+      b = body as TiketErrorBody;
+    }
+
+    const code = b?.error?.code ?? b?.code;
+    const detail = b?.error?.detail;
+    if (code !== undefined) {
+      this.code = String(code);
+    }
+
+    if (detail !== undefined) {
+      this.detail = String(detail);
     }
   }
 
   get isBadRequest(): boolean {
-    return this.status === 400;
+    return this.status === TiketApiError.HTTP_BAD_REQUEST;
   }
+
   get isUnauthorized(): boolean {
-    return this.status === 401;
+    return this.status === TiketApiError.HTTP_UNAUTHORIZED;
   }
+
   get isForbidden(): boolean {
-    return this.status === 403;
+    return this.status === TiketApiError.HTTP_FORBIDDEN;
   }
+
   get isNotFound(): boolean {
-    return this.status === 404;
+    return this.status === TiketApiError.HTTP_NOT_FOUND;
   }
+
   get isClientError(): boolean {
-    return this.status >= 400 && this.status < 500;
+    return (
+      this.status >= TiketApiError.HTTP_BAD_REQUEST &&
+      this.status < TiketApiError.HTTP_INTERNAL_SERVER_ERROR
+    );
   }
+
   get isServerError(): boolean {
-    return this.status >= 500;
+    return this.status >= TiketApiError.HTTP_INTERNAL_SERVER_ERROR;
   }
 }
 
@@ -108,6 +145,8 @@ export abstract class TiketHttpService {
 }
 
 export class TiketHttpClient extends TiketHttpService {
+  private static readonly DEFAULT_TIMEOUT_MS = 30_000;
+
   private readonly apiHost: string;
   private readonly adapter: TiketHttpAdapter;
   private readonly logger: TiketLogger;
@@ -145,25 +184,52 @@ export class TiketHttpClient extends TiketHttpService {
         'X-Request-ID': this.identity.requestId(),
         'X-Timestamp': this.identity.timestamp(),
       };
-      if (this.options.corporateId) defaults['X-Corporate-ID'] = this.options.corporateId;
+      if (this.options.corporateId) {
+        defaults['X-Corporate-ID'] = this.options.corporateId;
+      }
       return { ...config, headers: { ...defaults, ...config.headers } };
     });
   }
 
   /** Returns the configured static token or generates one via /api/auth/generate. */
   override async getAccessToken(): Promise<TiketResult<string>> {
-    if (this.token) return [this.token, null];
+    if (this.token) {
+      return [this.token, null];
+    }
     if (!this.options.clientSecret) {
       return [
         null,
         new TiketApiError(
           'Tiket SDK: accessToken or clientSecret must be provided to authenticate',
-          0,
+          TiketApiError.NO_HTTP_STATUS,
           null,
         ),
       ];
     }
-    const [res, err] = await this.requestRaw<TiketResponse<TiketAuthData>>({
+
+    const [res, err] = await this.auth();
+    if (err) {
+      return [null, err];
+    }
+
+    const token = res.data?.authorizationToken;
+    if (!token) {
+      return [
+        null,
+        new TiketApiError(
+          'Tiket SDK: auth/generate did not return authorizationToken',
+          TiketApiError.HTTP_OK,
+          res,
+        ),
+      ];
+    }
+
+    this.token = token;
+    return [token, null];
+  }
+
+  private async auth(): Promise<TiketResult<TiketResponse<TiketAuthData>>> {
+    return this.requestRaw<TiketResponse<TiketAuthData>>({
       method: 'POST',
       prefix: TIKET_API_PREFIX,
       path: '/auth/generate',
@@ -173,16 +239,6 @@ export class TiketHttpClient extends TiketHttpService {
       },
       auth: false,
     });
-    if (err) return [null, err];
-    const token = res.data?.authorizationToken;
-    if (!token) {
-      return [
-        null,
-        new TiketApiError('Tiket SDK: auth/generate did not return authorizationToken', 200, res),
-      ];
-    }
-    this.token = token;
-    return [token, null];
   }
 
   /** Force-set/refresh the bearer token (useful when you manage tokens externally). */
@@ -198,23 +254,34 @@ export class TiketHttpClient extends TiketHttpService {
       let req: TiketRequestConfig = {
         ...config,
         headers: { ...config.headers },
-        timeoutMs: config.timeoutMs ?? this.options.timeoutMs ?? 30000,
+        timeoutMs: config.timeoutMs ?? this.options.timeoutMs ?? TiketHttpClient.DEFAULT_TIMEOUT_MS,
       };
+
+      let authResult: TiketResult<string> | null = null;
       if (config.auth !== false) {
-        const [token, err] = await this.getAccessToken();
-        if (err) return [null, err];
-        req.headers.Authorization = `Bearer ${token}`;
+        authResult = await this.getAccessToken();
       }
+
+      if (authResult?.[1]) {
+        return [null, authResult[1]];
+      }
+      if (authResult?.[0]) {
+        req.headers.Authorization = `Bearer ${authResult[0]}`;
+      }
+
       for (const fn of this.interceptors.request.handlers) {
         req = await fn(req);
       }
+
       let res = await this.adapter.request<T>(req);
       for (const fn of this.interceptors.response.handlers) {
         res = await fn(res);
       }
+
       return [res, null];
     } catch (e: unknown) {
       const err = this.toError(e);
+
       this.logger.debug('tiket-sdk request error', {
         method: config.method,
         url: config.url,
@@ -222,9 +289,11 @@ export class TiketHttpClient extends TiketHttpService {
         code: err.code,
         message: err.message,
       });
+
       return [null, err];
     }
   }
+
   override async get<T>(
     prefix: string,
     path: string,
@@ -232,6 +301,7 @@ export class TiketHttpClient extends TiketHttpService {
   ): Promise<TiketResult<T>> {
     return this.requestEnvelope<T>({ method: 'GET', prefix, path, query });
   }
+
   override async post<T>(
     prefix: string,
     path: string,
@@ -240,15 +310,19 @@ export class TiketHttpClient extends TiketHttpService {
   ): Promise<TiketResult<T>> {
     return this.requestEnvelope<T>({ method: 'POST', prefix, path, body, query });
   }
+
   override async put<T>(prefix: string, path: string, body?: unknown): Promise<TiketResult<T>> {
     return this.requestEnvelope<T>({ method: 'PUT', prefix, path, body });
   }
+
   override async patch<T>(prefix: string, path: string, body?: unknown): Promise<TiketResult<T>> {
     return this.requestEnvelope<T>({ method: 'PATCH', prefix, path, body });
   }
+
   override async delete<T>(prefix: string, path: string, body?: unknown): Promise<TiketResult<T>> {
     return this.requestEnvelope<T>({ method: 'DELETE', prefix, path, body });
   }
+
   private async requestEnvelope<T>(params: {
     method: TiketRequestConfig['method'];
     prefix: string;
@@ -257,7 +331,10 @@ export class TiketHttpClient extends TiketHttpService {
     query?: Record<string, unknown>;
   }): Promise<TiketResult<T>> {
     const [res, err] = await this.requestRaw<T>({ ...params, auth: true });
-    if (!err) return [res, null];
+    if (!err) {
+      return [res, null];
+    }
+
     // 401: regenerate token once when using clientSecret (covers expired token).
     if (err.isUnauthorized && this.options.clientSecret && !this.options.accessToken) {
       this.logger.debug('tiket-sdk 401 unauthorized, regenerating token and retrying once', {
@@ -267,8 +344,10 @@ export class TiketHttpClient extends TiketHttpService {
       this.token = null;
       return this.requestRaw<T>({ ...params, auth: true });
     }
+
     return [null, err];
   }
+
   private async requestRaw<T>(params: {
     method: TiketRequestConfig['method'];
     prefix: string;
@@ -286,36 +365,47 @@ export class TiketHttpClient extends TiketHttpService {
       data: params.body,
       auth: params.auth,
     });
-    if (err) return [null, err];
-    if (res.status < 200 || res.status >= 300) {
-      const body = res.data;
-      const msg =
-        typeof body === 'object' && body && 'message' in (body as Record<string, unknown>)
-          ? String((body as { message?: unknown }).message)
-          : `HTTP ${res.status}`;
-      return [null, new TiketApiError(msg, res.status, body)];
+
+    if (err) {
+      return [null, err];
     }
-    return [(res.data ?? {}) as T, null];
+
+    if (res.status >= TiketApiError.HTTP_OK && res.status < TiketApiError.HTTP_MULTIPLE_CHOICES) {
+      return [(res.data ?? {}) as T, null];
+    }
+
+    const body = res.data;
+    const msg = resolveErrorMessage(body, `HTTP ${res.status}`);
+
+    return [null, new TiketApiError(msg, res.status, body)];
   }
+
   private toError(e: unknown): TiketApiError {
-    if (e instanceof TiketApiError) return e;
-    if (e && typeof e === 'object') {
-      const any = e as {
-        message?: unknown;
-        status?: unknown;
-        response?: { status?: unknown; data?: unknown };
-      };
-      if (any.response?.status !== undefined) {
-        const status = Number(any.response.status);
-        const body = any.response.data;
-        const msg =
-          typeof body === 'object' && body && 'message' in (body as Record<string, unknown>)
-            ? String((body as { message?: unknown }).message)
-            : String(any.message ?? `HTTP ${status}`);
-        return new TiketApiError(msg, status, body);
-      }
-      if (any.message) return new TiketApiError(String(any.message), 0, e);
+    if (e instanceof TiketApiError) {
+      return e;
     }
-    return new TiketApiError(String(e), 0, e);
+    if (!e || typeof e !== 'object') {
+      return new TiketApiError(String(e), TiketApiError.NO_HTTP_STATUS, e);
+    }
+
+    const any = e as {
+      message?: unknown;
+      status?: unknown;
+      response?: { status?: unknown; data?: unknown };
+    };
+
+    if (any.response?.status !== undefined) {
+      const status = Number(any.response.status);
+      const body = any.response.data;
+      const msg = resolveErrorMessage(body, String(any.message ?? `HTTP ${status}`));
+
+      return new TiketApiError(msg, status, body);
+    }
+
+    if (any.message) {
+      return new TiketApiError(String(any.message), TiketApiError.NO_HTTP_STATUS, e);
+    }
+
+    return new TiketApiError(String(e), TiketApiError.NO_HTTP_STATUS, e);
   }
 }

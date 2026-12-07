@@ -316,8 +316,6 @@ export interface TrainStationsData {
   whoosh: TrainStation[];
 }
 
-/** Reusable pagination metadata (alias to PaginationMeta). */
-export type TrainStationsMetadata = PaginationMeta;
 /**
  * Get train stations (response).
  * @see https://developers.tiket.com/#tag/Products/operation/getTrainStations
@@ -325,5 +323,5 @@ export type TrainStationsMetadata = PaginationMeta;
 export interface TrainStationsResponse {
   success: boolean;
   data: TrainStationsData;
-  metadata: TrainStationsMetadata;
+  metadata: PaginationMeta;
 }

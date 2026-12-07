@@ -24,6 +24,7 @@ export class TiketSdk {
   readonly travelPolicies: TiketTravelPolicyService;
   readonly costCenters: TiketCostCenterService;
   readonly customFields: TiketCustomFieldService;
+
   constructor(options: TiketModuleOptions) {
     this.http = new TiketHttpClient(options);
     this.roles = new TiketRoleService(this.http);
