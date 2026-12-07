@@ -1,7 +1,7 @@
 {
   "name": "@aldok10/tiket-sdk",
   "version": "0.1.0",
-  "description": "Tiket.com Corporate API SDK (framework-agnostic, Node/TS)",
+  "description": "TypeScript SDK for Tiket.com Corporate API — framework-agnostic Node.js client with typed resources, Go-style result/error handling, fetch/axios adapters, and automatic token refresh.",
   "license": "MIT",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -41,5 +41,34 @@
         "dist/*"
       ]
     }
-  }
+  },
+  "keywords": [
+    "tiket",
+    "tiket.com",
+    "tiketcom",
+    "tiket corporate",
+    "corporate travel",
+    "travel api",
+    "booking api",
+    "sdk",
+    "api-client",
+    "typescript",
+    "nodejs",
+    "fetch",
+    "axios",
+    "go-style-error"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/aldok10/tiket-dot-com-node-sdk.git",
+    "directory": "packages/tiket-sdk"
+  },
+  "homepage": "https://github.com/aldok10/tiket-dot-com-node-sdk#readme",
+  "bugs": {
+    "url": "https://github.com/aldok10/tiket-dot-com-node-sdk/issues"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "sideEffects": false
 }

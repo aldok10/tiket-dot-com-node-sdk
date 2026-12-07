@@ -1,7 +1,7 @@
 {
   "name": "@aldok10/nestjs-tiket-sdk",
   "version": "0.1.0",
-  "description": "NestJS module for Tiket.com Corporate API SDK",
+  "description": "NestJS module for Tiket.com Corporate API SDK — typed dependency injection, forRoot/forRootAsync, and Go-style result/error handling for Tiket.com corporate travel APIs.",
   "license": "MIT",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -50,5 +50,34 @@
         "dist/*"
       ]
     }
-  }
+  },
+  "keywords": [
+    "nestjs",
+    "nest",
+    "nest-module",
+    "tiket",
+    "tiket.com",
+    "tiketcom",
+    "tiket corporate",
+    "corporate travel",
+    "travel api",
+    "booking api",
+    "sdk",
+    "api-client",
+    "typescript",
+    "nodejs"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/aldok10/tiket-dot-com-node-sdk.git",
+    "directory": "packages/nestjs-tiket-sdk"
+  },
+  "homepage": "https://github.com/aldok10/tiket-dot-com-node-sdk#readme",
+  "bugs": {
+    "url": "https://github.com/aldok10/tiket-dot-com-node-sdk/issues"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "sideEffects": false
 }
