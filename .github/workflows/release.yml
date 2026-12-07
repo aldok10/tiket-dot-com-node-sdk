@@ -7,14 +7,14 @@ on:
   workflow_dispatch:
     inputs:
       package:
-        description: 'Package yang di-release'
+        description: "Package yang di-release"
         required: true
         type: choice
         options:
           - tiket-sdk
           - nestjs-tiket-sdk
       bump:
-        description: 'Bump version'
+        description: "Bump version"
         required: true
         type: choice
         options:
